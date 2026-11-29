@@ -127,7 +127,18 @@ class TempPathFactory:
 
     def _ensure_relative_to_basetemp(self, basename: str) -> str:
         basename = os.path.normpath(basename)
-        if (self.getbasetemp() / basename).resolve().parent != self.getbasetemp():
+        try:
+            resolved = (self.getbasetemp() / basename).resolve()
+        except (OSError, RuntimeError):
+            # The path cannot be resolved, for example because it goes
+            # through a symlink loop, or the link cannot be followed
+            # (on Windows with RedirectionGuard enabled, WinError 448).
+            # It cannot be proven to stay inside basetemp, so reject it
+            # like any other non-relative path.
+            raise ValueError(
+                f"{basename} is not a normalized and relative path"
+            ) from None
+        if resolved.parent != self.getbasetemp():
             raise ValueError(f"{basename} is not a normalized and relative path")
         return basename
 

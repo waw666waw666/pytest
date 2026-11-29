@@ -447,6 +447,23 @@ def test_mktemp(pytester: Pytester, basename: str, is_ok: bool) -> None:
         result.stdout.fnmatch_lines("*ValueError*")
 
 
+def test_mktemp_symlink_loop(tmp_path: Path) -> None:
+    """mktemp() through a symlink loop raises ValueError, not RuntimeError.
+
+    The loop makes Path.resolve() raise RuntimeError; mktemp() must report
+    it as a non-relative path instead of leaking the RuntimeError (#15416
+    fixed the same unresolvable-symlink hazard for the session-end cleanup).
+    """
+    attempt_symlink_to(tmp_path / "loop", "loop")
+    tmp_factory = TempPathFactory(
+        None, 3, "all", lambda *args: None, basetemp=tmp_path, _ispytest=True
+    )
+    with pytest.raises(
+        ValueError, match="loop/x is not a normalized and relative path"
+    ):
+        tmp_factory.mktemp("loop/x", numbered=False)
+
+
 def test_tmp_path_always_is_realpath(pytester: Pytester, monkeypatch) -> None:
     # the reason why tmp_path should be a realpath is that
     # when you cd to it and do "os.getcwd()" you will anyway
