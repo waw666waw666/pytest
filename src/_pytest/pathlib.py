@@ -460,7 +460,13 @@ def cleanup_dead_symlinks(root: Path) -> None:
                 # RedirectionGuard enabled (WinError 448). Leave it alone.
                 continue
             if not target.exists():
-                left_dir.unlink(missing_ok=True)
+                try:
+                    left_dir.unlink(missing_ok=True)
+                except OSError:
+                    # The link cannot be removed, for example when its
+                    # parent directory is read-only. Leave it alone:
+                    # a cleanup failure must not fail the session (#15416).
+                    continue
 
 
 def cleanup_numbered_dir(

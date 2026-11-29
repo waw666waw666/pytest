@@ -664,6 +664,22 @@ class TestNumberedDir:
         pathlib.cleanup_dead_symlinks(tmp_path)
         assert the_symlink.is_symlink()
 
+    def test_cleanup_keeps_symlink_that_cannot_be_removed(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        the_symlink = tmp_path / (self.PREFIX + "current")
+        attempt_symlink_to(the_symlink, tmp_path / (self.PREFIX + "5"))
+        orig_unlink = Path.unlink
+
+        def unlink_but_raise(self, missing_ok: bool = False) -> None:
+            if self == the_symlink:
+                raise OSError("simulated failure")
+            return orig_unlink(self, missing_ok=missing_ok)
+
+        monkeypatch.setattr(Path, "unlink", unlink_but_raise)
+        pathlib.cleanup_dead_symlinks(tmp_path)
+        assert the_symlink.is_symlink()
+
     def test_removal_accepts_lock(self, tmp_path):
         dir = make_numbered_dir(root=tmp_path, prefix=self.PREFIX)
         create_cleanup_lock(dir)
